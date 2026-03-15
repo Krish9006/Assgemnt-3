@@ -1,153 +1,36 @@
-# SpreadsheetApp
+# WorkElate AI-Native Office Intern Project
 
-A modern web application built with React and Vite for creating and managing spreadsheets.
+This repository contains my submission for the WorkElate AI-Native Office Intern assignment. I have built a mini-spreadsheet web application that implements all three assigned tasks using native React state management and core JavaScript engine logic, without relying on heavy external state managers like Redux or Zustand.
 
-## Prerequisites
+## Live Demo
+*A 3-5 minute Loom video walkthrough explaining my approach and architecture:* (INSERT YOUR LOOM LINK HERE)
 
-Before you begin, ensure you have the following installed on your system:
+## Key Technical Decisions & Architecture
 
-- **Node.js** (version 18 or higher) - [Download](https://nodejs.org/)
-- **npm** (comes with Node.js) or **yarn**
-- **Git** - [Download](https://git-scm.com/)
+### 1. View-Layer Sorting & Filtering (Task 1)
+**Decision:** Implementing sorting without breaking formula references was the core challenge. Modifying the underlying 2D array matrix directly would immediately shatter any cell formulas (e.g., `=A1+A2`) when rows swapped positions.
+*   **Implementation:** I completely separated the internal data store (`core.js`) from the UI render layer (`App.jsx`). The `cells` Map remains totally static. Instead, I introduced a `visibleRowIndices` array generated via a `useMemo` hook. This array acts as a proxy:
+    *   Normally it is `[0, 1, 2, 3...]`.
+    *   When sorted, the UI renders the rows in the sorted order (e.g., `[3, 0, 1, 2...]`), visually updating the table while leaving the core engine references perfectly intact.
+*   **Formulas safety:** This guarantees that cell dependencies never break, regardless of how heavily a user sorts or filters the columns.
 
-## Getting Started
+### 2. Native Multi-Cell Clipboard Integration (Task 2)
+**Decision:** Providing a robust Excel/Google Sheets copy-paste experience required handling universal `\t` (tab) and `\n` (newline) data matrices, while tying it securely to the undo/redo stack.
+*   **Implementation:** I hooked directly into the DOM's `copy` and `paste` events. When pasting:
+    *   The copied text is converted into a structured 2D array.
+    *   A custom `pasteCells()` method within the core engine intelligently calculates the boundary limits. If the user pastes a large matrix near the edge of the grid, the engine dynamically expands the global columns/rows to fit all incoming data.
+    *   The entire paste action is recorded as a single snapshot in the `undoStack`, allowing users to hit 'Ctrl+Z' to revert a massive data paste instantly.
+*   **Copying Computed Values:** Only the final computed values are sent to the clipboard, preventing raw formulas from leaking out unpredictably.
 
-### 1. Clone the Repository
+### 3. Engine Debounced LocalStorage (Task 3)
+**Decision:** Saving on every keystroke in a dense grid is a massive performance bottleneck due to `JSON.stringify()`. Memory leaks and lag had to be prevented.
+*   **Implementation:** State persistence is handled using a 500ms debounce loop inside a `useEffect` hook.
+*   **State Hydration:** When the App mounts, a synchronous read occurs to construct the engine's initial state via `importState()`. It rebuilds the inner Dependency Graph on boot, restoring live reactive formulas securely without bloating the browser's storage quota by dropping historical undo traces.
 
-```bash
-git clone https://github.com/tauhidst07/spreadhsheet.git
-cd SpreadsheetApp
-```
-
-### 2. Install Dependencies
-
-Install all required project dependencies:
-
+## Running the App locally
 ```bash
 npm install
-```
-
-Or if you prefer yarn:
-
-```bash
-yarn install
-```
-
-### 3. Run Development Server
-
-Start the development server with hot module replacement (HMR):
-
-```bash
 npm run dev
 ```
 
-The application will be available at `http://localhost:5173`
-
-### 4. Build for Production
-
-Create an optimized production build:
-
-```bash
-npm run build
-```
-
-The build output will be in the `dist/` directory.
-
-### 5. Preview Production Build
-
-Preview the production build locally:
-
-```bash
-npm run preview
-```
-
-### 6. Lint Code
-
-Run ESLint to check for code quality issues:
-
-```bash
-npm run lint
-```
-
-## Project Structure
-
-```
-SpreadsheetApp/
-├── src/
-│   ├── App.jsx           # Main React component
-│   ├── App.css           # Application styles
-│   ├── main.jsx          # Application entry point
-│   ├── index.css         # Global styles
-│   ├── assets/           # Static assets (images, icons, etc.)
-│   └── engine/           # Core application logic
-│       └── core.js       # Engine core functionality
-├── public/               # Static files served as-is
-├── package.json          # Project dependencies and scripts
-├── vite.config.js        # Vite configuration
-├── eslint.config.js      # ESLint configuration
-├── index.html            # HTML entry point
-└── README.md             # This file
-```
-
-## Technologies Used
-
-- **React** - A JavaScript library for building user interfaces
-- **Vite** - A next-generation frontend build tool
-- **ESLint** - JavaScript linting utility
-- **CSS** - Styling and layout
-
-## Available Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start the development server with hot reload |
-| `npm run build` | Build the application for production |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint to check code quality |
-
-## Development Workflow
-
-1. Create a new branch for your feature:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-
-2. Make your changes and ensure the code passes linting:
-   ```bash
-   npm run lint
-   ```
-
-3. Commit your changes:
-   ```bash
-   git commit -m "Add description of your changes"
-   ```
-
-4. Push to your fork and create a Pull Request
-
-## Browser Support
-
-This application works on all modern browsers that support ES2020+ JavaScript:
-
-- Chrome (latest)
-- Firefox (latest)
-- Safari (latest)
-- Edge (latest)
-
-## Troubleshooting
-
-### Dependencies won't install
-- Clear npm cache: `npm cache clean --force`
-- Delete `node_modules` and `package-lock.json`, then reinstall: `rm -rf node_modules package-lock.json && npm install`
-
-### Port 5173 already in use
-- The dev server will automatically try the next available port
-- Or specify a custom port: `npm run dev -- --port 3000`
-
-### Build fails
-- Ensure all dependencies are installed: `npm install`
-- Clear any build cache: `rm -rf dist`
-- Try rebuilding: `npm run build`
-
-
-
-# task_AI_native_Office_intern
+Thank you for this excellent challenge, it effectively pushed my limits on architectural decision-making and performance tuning.

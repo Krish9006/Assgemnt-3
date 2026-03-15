@@ -850,6 +850,10 @@ export function createEngine(initialRows = 50, initialCols = 50) {
             // because restoreSnapshot increments _generation but doesn't modify rows/cols
             if (entry.type === 'rowins' || entry.type === 'rowdel') rows = entry.oldRows
             else if (entry.type === 'colins' || entry.type === 'coldel') cols = entry.oldCols
+            else if (entry.type === 'paste') {
+                rows = entry.oldRows
+                cols = entry.oldCols
+            }
             recalculate()
         }
         return true
@@ -916,7 +920,78 @@ export function createEngine(initialRows = 50, initialCols = 50) {
         redo,
         canUndo: () => undoStack.length > 0,
         canRedo: () => redoStack.length > 0,
-        // Internal state is not exposed - if you need to serialize/deserialize,
-        // you'll need to work with the public API or add new methods
+        // Methods for Task 2 & 3
+        exportState: () => {
+            const data = {}
+            for (const [key, cell] of cells.entries()) {
+                data[key] = { raw: cell.raw }
+            }
+            return {
+                rows,
+                cols,
+                cells: data
+            }
+        },
+        importState: (state) => {
+            rows = state.rows || initialRows
+            cols = state.cols || initialCols
+            cells.clear()
+            
+            if (state.cells) {
+                for (const [key, cellData] of Object.entries(state.cells)) {
+                    cells.set(key, { raw: cellData.raw, computed: null, error: null })
+                }
+            }
+            
+            graph.clear()
+            computedCache.clear()
+            dirtyCells.clear()
+            undoStack.length = 0
+            redoStack.length = 0
+            _generation++
+            
+            // Rebuild dependency graph from restored cells
+            for (const [key, value] of cells.entries()) {
+                if (value.raw && value.raw.startsWith('=')) updateDependencies(key, value.raw)
+            }
+            markAllCellsDirty()
+            recalculate()
+        },
+        pasteCells: (startRow, startCol, matrix) => {
+            // matrix is an array of arrays of strings
+            const snapshot = takeSnapshot()
+            const previousRows = rows
+            const previousCols = cols
+            
+            // Expand rows/cols if necessary
+            let newRows = Math.max(rows, startRow + matrix.length)
+            let newCols = cols
+            for (let i = 0; i < matrix.length; i++) {
+                newCols = Math.max(newCols, startCol + matrix[i].length)
+            }
+            
+            if (newRows > rows) rows = newRows
+            if (newCols > cols) cols = newCols
+            
+            const changes = []
+            for (let r = 0; r < matrix.length; r++) {
+                for (let c = 0; c < matrix[r].length; c++) {
+                    const row = startRow + r
+                    const col = startCol + c
+                    const value = matrix[r][c]
+                    const oldVal = getCellRaw(row, col).raw
+                    changes.push({ r: row, c: col, oldVal, newVal: value })
+                    setCellRaw(row, col, value)
+                }
+            }
+            
+            if (changes.length > 0) {
+                pushToUndoStack({ type: 'paste', snap: snapshot, oldRows: previousRows, oldCols: previousCols })
+                _generation++
+                recalculate()
+                return true
+            }
+            return false
+        }
     }
 }

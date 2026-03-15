@@ -408,3 +408,7 @@ body {
 .grid-scroll::-webkit-scrollbar-thumb:hover {
   background: #bdc1c6;
 }
+
+.cell.in-range {
+  background: #e8f0fe !important;
+}
